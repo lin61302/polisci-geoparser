@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polisci-geoparser"
+version = "0.1.0"
+description = "Match places in English text to documented administrative reference files"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Zung-Ru Lin"}]
+dependencies = []
+
+[project.optional-dependencies]
+cliff = ["pycountry>=24.6.1"]
+plot = ["matplotlib>=3.8,<4"]
+excel = ["openpyxl>=3.1,<4"]
+dev = ["pytest>=8,<10", "build>=1,<2", "ruff>=0.8,<1"]
+
+[project.scripts]
+geoparse = "polisci_geoparser.cli:main"
+
+[project.urls]
+Repository = "https://github.com/lin61302/polisci-geoparser"
+Issues = "https://github.com/lin61302/polisci-geoparser/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+polisci_geoparser = ["data/*.json", "data/*.geojson", "data/*.csv", "data/*.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+

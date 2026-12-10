@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Please cite the package version and the associated geoparsing manuscript."
+title: "POLISCI Geoparser: Administrative matching for geographic news data"
+type: software
+version: 0.1.0
+date-released: 2026-12-10
+authors:
+  - family-names: Lin
+    given-names: Zung-Ru
+repository-code: "https://github.com/lin61302/polisci-geoparser"
+license: MIT
+references:
+  - type: unpublished
+    title: "From Place Names to Administrative Units: Geoparsing News for Subnational Political Research"
+    authors:
+      - family-names: Lin
+        given-names: Zung-Ru
+      - family-names: Lambe
+        given-names: Zafeer
+      - family-names: Wibbels
+        given-names: Erik
+    year: 2026

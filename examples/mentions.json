@@ -1,0 +1,6 @@
+[
+  {"text": "Sindh", "source": "manual", "country_iso3": "PAK", "level": 1},
+  {"text": "Punjab", "source": "manual", "country_iso3": "PAK", "level": 1},
+  {"text": "Pakistan", "source": "manual", "country_iso3": "PAK", "level": 0},
+  {"text": "Balochistan", "source": "manual", "country_iso3": "PAK", "level": 1}
+]
