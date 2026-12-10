@@ -36,6 +36,8 @@ The example reference covers **Pakistan ADM1 only**. It is a small, openly avail
 
 Place your reference data outside the repository or in the ignored `data-private/` directory. The loader accepts the project's `KB_fresh_start_V3.csv`/`.xlsx` ladder format, `admin_aliases.json`, and `admin2_city_map.json`. See [reference-data.md](docs/reference-data.md) for required columns, supported alias formats, and boundary joins.
 
+The loader has been checked against the project's 93,216-row CSV and both alias files. Use `geoparse validate-kb --kb YOUR_FILE --diagnostics reference-review.json` to inspect your copy. Conflicting code assignments and missing alias targets remain visible for review; accepted output excludes units affected by a code conflict.
+
 ```bash
 python -m pip install -e '.[cliff,excel,plot]'
 geoparse init
@@ -129,7 +131,7 @@ for unit in result["units"]:
 - [Tests](tests): country ambiguity, broader-unit retention, text support, source disagreement, credentials, adapter responses, and boundary joins.
 - [Citation](CITATION.cff): package version and associated manuscript.
 
-This release packages the reusable method; it does not reproduce the paper's historical estimates. The complete project KB, boundary bundle, and frozen evaluation data remain separate inputs. The output describes **places mentioned in text**. Event roles, such as event site versus quoted official's location, require a separate coding step.
+This release packages the reusable method. Reproducing the paper's historical estimates additionally requires its frozen reference bundle, extraction outputs, and evaluation labels. The output describes **places mentioned in text**. Event roles, such as event site versus quoted official's location, require a separate coding step.
 
 ## Development
 

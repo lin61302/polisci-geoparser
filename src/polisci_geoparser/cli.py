@@ -50,6 +50,7 @@ def parser():
         q.add_argument("--aliases")
         q.add_argument("--city-map")
         if command == "validate-kb":
+            q.add_argument("--diagnostics", help="Write a detailed JSON reference review report.")
             continue
         group = q.add_mutually_exclusive_group()
         group.add_argument("--text", help="English text to process.")
@@ -277,6 +278,13 @@ def run(args):
         Path(kb).expanduser(), aliases=config.get("aliases"), city_map=config.get("city_map")
     )
     if args.command == "validate-kb":
+        if args.diagnostics:
+            path = Path(args.diagnostics)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps(ref.diagnostic_report(), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
         print(json.dumps(ref.describe(), indent=2))
         return
     text = args.text

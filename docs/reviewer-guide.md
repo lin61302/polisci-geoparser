@@ -16,12 +16,14 @@ Read [reconcile.py](../src/polisci_geoparser/reconcile.py) alongside [method.md]
 - A place proposed by a model but absent from the text: mark unsupported.
 - An explicit containing-unit mapping: retain its different relation to the original mention.
 - Different provider assignments for the same span: retain the conflict for review.
+- Conflicting reference code assignments: retain the records and exclude affected units from accepted results.
+- Conditional aliases: require the specified province hint; retain an unresolved name otherwise.
 
 These small test references are constructed cases for software behavior, not empirical observations or benchmark scores.
 
 ## 3. Supply the project reference bundle
 
-Use `geoparse validate-kb` first, then run a short text with `--backend offline`. Inspect the selected codes before adding the boundary file. The [reference guide](reference-data.md) identifies supported legacy columns and the formats requiring conversion.
+Use `geoparse validate-kb --kb YOUR_FILE --diagnostics reference-review.json` first, adding `--aliases` and `--city-map` for those files. Then run a short text with `--backend offline`. Inspect the selected codes before adding the boundary file. The [reference guide](reference-data.md) records the full-bundle compatibility check, checksums, and remaining data-review work.
 
 ## 4. Add an extractor
 

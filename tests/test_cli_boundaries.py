@@ -74,6 +74,16 @@ def test_config_paths_relative_to_config(kb_path, tmp_path):
     assert main(["validate-kb", "--config", str(cfg)]) == 0
 
 
+def test_reference_review_report_written(kb_path, tmp_path, capsys):
+    report = tmp_path / "review" / "reference.json"
+    assert main(["validate-kb", "--kb", str(kb_path), "--diagnostics", str(report)]) == 0
+    summary = json.loads(capsys.readouterr().out)
+    saved = json.loads(report.read_text())
+    assert saved["kb_sha256"] == summary["kb_sha256"]
+    assert saved["code_conflicts"] == []
+    assert "unresolved_aliases" not in saved["details"]
+
+
 def test_plot_requires_boundaries(kb_path, tmp_path):
     assert (
         main(

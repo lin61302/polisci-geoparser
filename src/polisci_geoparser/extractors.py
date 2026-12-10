@@ -52,7 +52,7 @@ class OfflineExtractor:
 
     def __init__(self, reference):
         self.trie = {}
-        for name in reference.index:
+        for name in reference.index.keys() | reference.conditional_aliases.keys():
             node = self.trie
             for token in name.split():
                 node = node.setdefault(token, {})

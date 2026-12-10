@@ -43,11 +43,18 @@ class Geoparser:
             units = {r.unit for r in group if r.unit}
             if len(units) > 1:
                 for r in group:
-                    r.status = "conflict"
+                    if r.status != "reference_conflict":
+                        r.status = "conflict"
                     r.trace.append(
                         "Extractors disagree about this span; excluded from accepted units pending review."
                     )
-        accepted = list(dict.fromkeys(r.unit for r in results if r.unit and r.status != "conflict"))
+        accepted = list(
+            dict.fromkeys(
+                r.unit
+                for r in results
+                if r.unit and r.status in {"matched", "matched_name_only", "broader"}
+            )
+        )
         return {
             "schema_version": "1.0",
             "package_version": "0.1.0",
@@ -67,7 +74,14 @@ class Geoparser:
                 "accepted_units": len(accepted),
                 "review_mentions": sum(
                     r.status
-                    in {"unresolved", "unsupported", "conflict", "broader", "matched_name_only"}
+                    in {
+                        "unresolved",
+                        "unsupported",
+                        "conflict",
+                        "reference_conflict",
+                        "broader",
+                        "matched_name_only",
+                    }
                     for r in results
                 ),
             },

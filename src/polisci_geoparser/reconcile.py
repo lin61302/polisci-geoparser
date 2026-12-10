@@ -92,6 +92,11 @@ def reconcile(mention, reference, *, text, country=None, fuzzy=False):
     if iso:
         trace.append(f"Country constraint: {iso}.")
 
+    hint = normalize(mention.admin1_hint)
+    hint_parents = {
+        (u.iso3, normalize(u.admin1)) for u, _ in reference.index.get(hint, []) if u.level == 1
+    }
+
     def select(items):
         items = [
             (u, r)
@@ -103,17 +108,31 @@ def reconcile(mention, reference, *, text, country=None, fuzzy=False):
             items = [
                 (u, r)
                 for u, r in items
-                if u.level == 0 or normalize(u.admin1) == normalize(mention.admin1_hint)
+                if u.level == 0
+                or normalize(u.admin1) == hint
+                or (u.iso3, normalize(u.admin1)) in hint_parents
             ]
         return list(dict.fromkeys(items))
 
-    matches = select(reference.index.get(query, []))
+    def lookup(name):
+        items = list(reference.index.get(name, []))
+        for unit, relation, contexts in reference.conditional_aliases.get(name, []):
+            if hint and (
+                hint in contexts
+                or (unit.iso3, normalize(unit.admin1)) in hint_parents
+                or hint == normalize(unit.admin1)
+            ):
+                items.append((unit, relation))
+                hint_parents.add((unit.iso3, normalize(unit.admin1)))
+        return select(items)
+
+    matches = lookup(query)
     if matches:
         trace.append("Matched a normalized name or an explicit reference alias.")
     if not matches:
         core = re.sub(rf"^{LABEL}\s+(?:of\s+)?|\s+{LABEL}$", "", query).strip()
         if core and core != query:
-            matches = select(reference.index.get(core, []))
+            matches = lookup(core)
             if matches:
                 trace.append("Removed a province/district label before matching.")
     if not matches and fuzzy and iso and len(query) >= 6:
@@ -166,4 +185,21 @@ def reconcile(mention, reference, *, text, country=None, fuzzy=False):
             trace.append("Multiple administrative units remain possible; no unit selected.")
     else:
         trace.append("No supported administrative match in the supplied reference.")
+    if result.unit:
+        unit = result.unit
+        own_key = (unit.iso3, unit.level, unit.unit_id)
+        parent_key = (unit.iso3, 1, unit.admin1_id)
+        conflicts = reference.conflicting_codes.get(own_key, [])
+        parent_conflicts = (
+            reference.conflicting_codes.get(parent_key, []) if unit.level == 2 else []
+        )
+        if conflicts or parent_conflicts:
+            result.status = "reference_conflict"
+            result.candidates = list(
+                dict.fromkeys(result.candidates + conflicts + parent_conflicts)
+            )
+            trace.append(
+                "The selected code or its province code has conflicting reference records; "
+                "excluded from accepted units pending reference review."
+            )
     return result

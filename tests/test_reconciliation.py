@@ -176,8 +176,130 @@ def test_invalid_reference_fails_with_row(kb_path):
 def test_unknown_alias_target_fails(ref, tmp_path):
     p = tmp_path / "aliases.json"
     p.write_text('{"admin1":{"PAK":{"Sind":"Not in reference"}}}')
+    ref.strict_aliases = True
     with pytest.raises(ValueError, match="absent"):
         ref.load_aliases(p)
+
+
+def test_unresolved_alias_reported_without_creating_location(ref, tmp_path):
+    path = tmp_path / "aliases.json"
+    path.write_text('{"admin1":{"PAK":{"Sind":"Not in reference"}}}')
+    ref.load_aliases(path)
+    assert ref.describe()["diagnostics"]["unresolved_aliases"] == 1
+    assert match(ref, "Sind")["unit"] is None
+
+
+def test_conditional_alias_requires_parent_context(ref, tmp_path):
+    path = tmp_path / "aliases.json"
+    path.write_text(
+        json.dumps(
+            {
+                "admin2_conditional": {
+                    "PAK": [
+                        {"admin1_any": ["Sindh", "Sind"], "admin2": "Harbour", "to": "East Karachi"}
+                    ]
+                }
+            }
+        )
+    )
+    ref.load_aliases(path)
+    assert ref.describe()["diagnostics"].get("unresolved_aliases", 0) == 0
+    assert Geoparser(ref).parse("Harbour")["mentions"][0]["status"] == "unresolved"
+    for hint in ("Sindh", "Sind"):
+        result = Geoparser(ref).reconcile("Harbour", [Mention("Harbour", admin1_hint=hint)])
+        assert result["units"][0]["name"] == "East Karachi"
+    result = Geoparser(ref).reconcile("Harbour", [Mention("Harbour", admin1_hint="Punjab")])
+    assert result["units"] == []
+
+
+def test_parent_hint_resolves_through_explicit_alias(ref):
+    ref.add_alias("Sind", "PAK", 1, "Sindh")
+    result = Geoparser(ref).reconcile("East Karachi", [Mention("East Karachi", admin1_hint="Sind")])
+    assert result["units"][0]["name"] == "East Karachi"
+
+
+def test_city_map_can_intentionally_retain_province(ref, tmp_path):
+    path = tmp_path / "cities.json"
+    path.write_text(
+        json.dumps(
+            {
+                "admin2_city_map": {
+                    "PAK": [{"city": "Harbour", "admin1": "Sindh", "admin2": "Sindh"}]
+                }
+            }
+        )
+    )
+    ref.load_city_map(path)
+    result = match(ref, "Harbour")
+    assert result["unit"]["level"] == 1
+    assert result["relation"] == "contained_in"
+
+
+def test_legacy_matched_label_does_not_overwrite_primary_name(kb_path):
+    kb_path.write_text(
+        "Admin0_ISO3,Admin0,Admin1,Admin2,gid_admin1,admin1_matched_name\n"
+        "PAK,Pakistan,Sindh,,PAK.1,Punjab\n"
+    )
+    ref = Reference.from_file(kb_path)
+    assert match(ref, "Sindh")["unit"]["name"] == "Sindh"
+    assert match(ref, "Punjab")["unit"] is None
+    assert ref.describe()["diagnostics"]["different_matched_labels"] == 1
+
+
+def test_missing_country_label_filled_by_matching_iso(kb_path):
+    kb_path.write_text(
+        "Admin0_ISO3,Admin0,Admin1,Admin2,gid_admin1\n"
+        "PAK,,Sindh,,PAK.1\nPAK,Pakistan,Punjab,,PAK.2\n"
+    )
+    ref = Reference.from_file(kb_path)
+    assert match(ref, "Sindh")["unit"]["admin0"] == "Pakistan"
+    assert ref.describe()["diagnostics"]["missing_country_labels_filled"] == 1
+
+
+def test_conflicting_codes_and_their_children_require_review(kb_path):
+    kb_path.write_text(
+        "Admin0_ISO3,Admin0,Admin1,Admin2,gid_admin1,gid_admin2\n"
+        "PAK,Pakistan,Sindh,East Karachi,PAK.1,PAK.1.1\n"
+        "PAK,Pakistan,Punjab,Lahore,PAK.1,PAK.1.2\n"
+    )
+    ref = Reference.from_file(kb_path)
+    result = Geoparser(ref).parse("Sindh and Lahore")
+    assert result["units"] == []
+    assert result["summary"]["review_mentions"] == 2
+    assert {m["status"] for m in result["mentions"]} == {"reference_conflict"}
+    assert ref.describe()["conflicting_codes"] == 1
+    assert len(ref.diagnostic_report()["code_conflicts"][0]["records"]) == 2
+
+
+def test_shared_district_code_with_different_parents_requires_review(kb_path):
+    kb_path.write_text(
+        "Admin0_ISO3,Admin0,Admin1,Admin2,gid_admin1,gid_admin2\n"
+        "PAK,Pakistan,Sindh,Shared,PAK.1,PAK.X\n"
+        "PAK,Pakistan,Sindh,Shared,PAK.2,PAK.X\n"
+    )
+    ref = Reference.from_file(kb_path)
+    assert ref.describe()["conflicting_codes"] == 1
+    assert match(ref, "Shared")["status"] == "unresolved"
+
+
+def test_case_and_accent_variants_do_not_create_code_conflicts(kb_path):
+    kb_path.write_text(
+        "Admin0_ISO3,Admin0,Admin1,Admin2,gid_admin1\n"
+        "PAK,Pakistan,Sindh,,PAK.1\nPAK,Pakistan,SÍNDH,,PAK.1\n"
+    )
+    ref = Reference.from_file(kb_path)
+    assert ref.describe()["conflicting_codes"] == 0
+    assert match(ref, "Sindh")["status"] == "matched"
+
+
+def test_inconsistent_broader_code_not_used_as_city_mapping(kb_path):
+    kb_path.write_text(
+        "Admin0_ISO3,Admin0,Admin1,Admin2,gid_admin1,gid_admin2,admin2_level_used\n"
+        "PAK,Pakistan,Sindh,Harbour,PAK.1,PAK.2,1\n"
+    )
+    ref = Reference.from_file(kb_path)
+    assert match(ref, "Harbour")["unit"] is None
+    assert ref.describe()["diagnostics"]["broader_code_mismatches"] == 1
 
 
 def test_missing_code_is_explicit(kb_path):
